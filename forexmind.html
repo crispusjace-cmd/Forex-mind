@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>ForexMind — XAUUSD Scalper</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Unbounded:wght@300;400;700;900&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --gold:#F0B429;--gold2:#FFD97D;--bull:#00C896;--bear:#FF4D6D;
+  --bg:#060810;--bg2:#0D1017;--bg3:#131720;--bg4:#1A1F2E;
+  --border:#1E2535;--border2:#252D40;
+  --text:#E8E4D9;--text2:#8A8FA0;--text3:#4A5068;
+  --font-display:'Unbounded',sans-serif;--font-mono:'Space Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--font-mono);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* NOISE TEXTURE */
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");pointer-events:none;z-index:0;opacity:0.4}
+
+/* GOLD GRID LINES */
+body::after{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(240,180,41,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(240,180,41,0.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+
+.app{position:relative;z-index:1;max-width:1200px;margin:0 auto;padding:16px}
+
+/* HEADER */
+.header{display:flex;align-items:center;justify-content:space-between;padding:16px 0 20px;border-bottom:1px solid var(--border);margin-bottom:20px;flex-wrap:wrap;gap:12px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-mark{width:36px;height:36px;background:var(--gold);border-radius:4px;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:900;font-size:16px;color:#000}
+.logo-text{font-family:var(--font-display);font-weight:700;font-size:16px;letter-spacing:1px}
+.logo-sub{font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-top:1px}
+.header-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.live-badge{display:flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid var(--border2);border-radius:3px;font-size:10px;color:var(--text2)}
+.live-dot{width:6px;height:6px;border-radius:50%;background:#555;transition:background 0.3s}
+.live-dot.on{background:var(--bull);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+
+/* API KEY BAR */
+.api-bar{display:flex;gap:8px;margin-bottom:16px;background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:10px 14px;align-items:center;flex-wrap:wrap;gap:8px}
+.api-bar label{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:2px;white-space:nowrap}
+.api-bar input{flex:1;min-width:200px;padding:6px 10px;font-family:var(--font-mono);font-size:11px;background:var(--bg3);border:1px solid var(--border2);border-radius:4px;color:var(--text);outline:none;transition:border-color 0.2s}
+.api-bar input:focus{border-color:var(--gold)}
+.api-bar input::placeholder{color:var(--text3)}
+.btn{padding:6px 14px;font-family:var(--font-mono);font-size:11px;border:none;border-radius:4px;cursor:pointer;font-weight:700;transition:all 0.15s;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.btn-gold{background:var(--gold);color:#000}
+.btn-gold:hover{background:var(--gold2)}
+.btn-dark{background:var(--bg4);color:var(--text2);border:1px solid var(--border2)}
+.btn-dark:hover{border-color:var(--gold);color:var(--gold)}
+.btn-bull{background:rgba(0,200,150,0.15);color:var(--bull);border:1px solid rgba(0,200,150,0.3)}
+.btn-bear{background:rgba(255,77,109,0.15);color:var(--bear);border:1px solid rgba(255,77,109,0.3)}
+.btn:disabled{opacity:0.4;cursor:not-allowed}
+
+/* PRICE BAR */
+.price-bar{display:grid;grid-template-columns:auto 1fr auto;gap:20px;align-items:center;margin-bottom:16px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px 18px;flex-wrap:wrap}
+.price-pair{font-family:var(--font-display);font-size:11px;font-weight:700;color:var(--gold);letter-spacing:3px;text-transform:uppercase;margin-bottom:4px}
+.price-main{font-family:var(--font-display);font-size:32px;font-weight:900;color:var(--text);line-height:1}
+.price-change{font-size:12px;margin-left:8px}
+.tf-group{display:flex;gap:4px}
+.tf-btn{padding:5px 12px;font-family:var(--font-mono);font-size:10px;border:1px solid var(--border2);border-radius:3px;background:transparent;color:var(--text2);cursor:pointer;transition:all 0.15s;font-weight:700}
+.tf-btn.active{background:var(--gold);color:#000;border-color:var(--gold)}
+.tf-btn:hover:not(.active){border-color:var(--gold);color:var(--gold)}
+.price-meta{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.mode-tag{font-size:9px;padding:2px 8px;border-radius:2px;text-transform:uppercase;letter-spacing:1px}
+.mode-tag.demo{background:rgba(138,143,160,0.15);color:var(--text3);border:1px solid var(--border2)}
+.mode-tag.live{background:rgba(0,200,150,0.15);color:var(--bull);border:1px solid rgba(0,200,150,0.3)}
+
+/* METRICS */
+.metrics-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:14px}
+.metric{background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:10px 12px;transition:border-color 0.2s}
+.metric:hover{border-color:var(--border2)}
+.metric-label{font-size:8px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:5px}
+.metric-val{font-family:var(--font-display);font-size:15px;font-weight:700;color:var(--text)}
+.metric-val.bull{color:var(--bull)}.metric-val.bear{color:var(--bear)}.metric-val.gold{color:var(--gold)}
+
+/* CHART */
+.chart-section{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:14px}
+.chart-topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:6px}
+.chart-title{font-size:10px;color:var(--text2);letter-spacing:1px}
+.legend{display:flex;gap:10px;align-items:center}
+.leg{display:flex;align-items:center;gap:4px;font-size:9px;color:var(--text3)}
+.leg-line{width:12px;height:2px;border-radius:1px}
+canvas{display:block;width:100%;cursor:crosshair}
+
+/* PATTERN BADGES */
+.patterns-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;min-height:28px;align-items:center}
+.pbadge{font-family:var(--font-mono);font-size:9px;padding:4px 10px;border-radius:2px;border:1px solid;letter-spacing:1px;text-transform:uppercase;animation:fadeIn 0.3s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.pbadge.hs{background:rgba(212,83,126,0.1);color:#D4537E;border-color:rgba(212,83,126,0.3)}
+.pbadge.bull{background:rgba(0,200,150,0.1);color:var(--bull);border-color:rgba(0,200,150,0.3)}
+.pbadge.bear{background:rgba(255,77,109,0.1);color:var(--bear);border-color:rgba(255,77,109,0.3)}
+.pbadge.neutral{background:rgba(138,143,160,0.1);color:var(--text2);border-color:var(--border2)}
+
+/* SIGNAL CARD */
+.signal-card{border-radius:8px;padding:16px;margin-bottom:14px;border:1px solid;transition:all 0.3s}
+.signal-card.buy{background:linear-gradient(135deg,rgba(0,200,150,0.08),transparent);border-color:rgba(0,200,150,0.3)}
+.signal-card.sell{background:linear-gradient(135deg,rgba(255,77,109,0.08),transparent);border-color:rgba(255,77,109,0.3)}
+.signal-card.neutral{background:var(--bg2);border-color:var(--border)}
+.signal-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px}
+.signal-dir{font-family:var(--font-display);font-size:26px;font-weight:900;letter-spacing:2px}
+.signal-dir.buy{color:var(--bull)}.signal-dir.sell{color:var(--bear)}.signal-dir.neutral{color:var(--text3)}
+.conf-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.conf-label{font-size:9px;color:var(--text3);letter-spacing:1px}
+.conf-bar{width:100px;height:3px;background:var(--bg4);border-radius:2px;overflow:hidden}
+.conf-fill{height:100%;border-radius:2px;transition:width 0.6s cubic-bezier(0.4,0,0.2,1)}
+.sig-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px}
+.sig-item{background:rgba(255,255,255,0.02);border:1px solid var(--border);border-radius:4px;padding:8px 10px}
+.sig-lbl{font-size:8px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px}
+.sig-val{font-family:var(--font-display);font-size:14px;font-weight:700;color:var(--text)}
+.pattern-name{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:2px;margin-bottom:6px}
+.sig-reason{font-size:11px;color:var(--text2);line-height:1.7;margin-bottom:12px}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap}
+
+/* SR LEVELS */
+.sr-section{margin-bottom:14px}
+.sr-label{font-size:8px;color:var(--text3);text-transform:uppercase;letter-spacing:2px;margin-bottom:6px}
+.sr-row{display:flex;gap:5px;flex-wrap:wrap}
+.sr-pill{font-size:9px;padding:3px 8px;border-radius:2px;font-weight:700}
+.sr-pill.res{background:rgba(255,77,109,0.1);color:var(--bear);border:1px solid rgba(255,77,109,0.2)}
+.sr-pill.sup{background:rgba(0,200,150,0.1);color:var(--bull);border:1px solid rgba(0,200,150,0.2)}
+
+/* BOTTOM GRID */
+.bottom-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+@media(max-width:600px){.bottom-grid{grid-template-columns:1fr}.price-bar{grid-template-columns:1fr}.price-meta{align-items:flex-start}}
+
+/* PANEL */
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px}
+.panel-title{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:2px;margin-bottom:12px;display:flex;align-items:center;gap:6px}
+.panel-title::before{content:'';width:3px;height:12px;background:var(--gold);border-radius:1px}
+
+/* AI OUTPUT */
+.ai-output{font-size:12px;color:var(--text2);line-height:1.8;min-height:80px;background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:10px;margin-bottom:10px;white-space:pre-wrap;word-break:break-word}
+.ai-output.loading{color:var(--text3);animation:blink 1s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.4}}
+
+/* UPLOAD */
+.upload-zone{border:1px dashed var(--border2);border-radius:6px;padding:20px;text-align:center;cursor:pointer;position:relative;transition:all 0.2s}
+.upload-zone:hover{border-color:var(--gold);background:rgba(240,180,41,0.03)}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-icon{font-size:24px;margin-bottom:6px;opacity:0.3}
+.upload-label{font-size:10px;color:var(--text3)}
+.preview-img{width:100%;border-radius:4px;margin-top:8px;display:none;max-height:150px;object-fit:cover;border:1px solid var(--border)}
+
+/* TRADE LOG */
+.trade-log{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:14px}
+.log-list{max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
+.log-list::-webkit-scrollbar{width:3px}.log-list::-webkit-scrollbar-track{background:var(--bg3)}.log-list::-webkit-scrollbar-thumb{background:var(--border2)}
+.log-item{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--bg3);border-radius:4px;font-size:10px;border-left:2px solid transparent;animation:fadeIn 0.3s ease}
+.log-item.buy{border-left-color:var(--bull)}.log-item.sell{border-left-color:var(--bear)}
+.log-dir{font-weight:700;font-size:9px;min-width:28px}
+.log-dir.buy{color:var(--bull)}.log-dir.sell{color:var(--bear)}
+.log-info{flex:1;color:var(--text2)}
+.log-time{color:var(--text3);font-size:9px}
+.log-empty{font-size:11px;color:var(--text3);text-align:center;padding:16px}
+
+/* SPINNER */
+.spinner{width:12px;height:12px;border:2px solid rgba(255,255,255,0.1);border-top-color:var(--gold);border-radius:50%;animation:spin 0.6s linear infinite;display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* SETTINGS MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:100;display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.modal-overlay.open{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:10px;padding:24px;width:100%;max-width:420px;max-height:80vh;overflow-y:auto}
+.modal-title{font-family:var(--font-display);font-size:14px;font-weight:700;margin-bottom:16px;color:var(--gold)}
+.form-group{margin-bottom:14px}
+.form-label{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:2px;margin-bottom:5px;display:block}
+.form-input{width:100%;padding:8px 12px;font-family:var(--font-mono);font-size:11px;background:var(--bg3);border:1px solid var(--border2);border-radius:4px;color:var(--text);outline:none}
+.form-input:focus{border-color:var(--gold)}
+.form-select{width:100%;padding:8px 12px;font-family:var(--font-mono);font-size:11px;background:var(--bg3);border:1px solid var(--border2);border-radius:4px;color:var(--text);outline:none;cursor:pointer}
+.modal-btns{display:flex;gap:8px;margin-top:16px;justify-content:flex-end}
+
+/* ALERT TOAST */
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 16px;border-radius:6px;font-size:11px;z-index:200;animation:slideUp 0.3s ease;max-width:300px}
+.toast.bull{background:rgba(0,200,150,0.9);color:#000;border:1px solid var(--bull)}
+.toast.bear{background:rgba(255,77,109,0.9);color:#fff;border:1px solid var(--bear)}
+.toast.info{background:rgba(240,180,41,0.9);color:#000;border:1px solid var(--gold)}
+@keyframes slideUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* AUTO-REFRESH */
+.refresh-bar{display:flex;align-items:center;gap:8px;font-size:9px;color:var(--text3);padding:6px 0;border-bottom:1px solid var(--border);margin-bottom:14px;flex-wrap:wrap}
+.refresh-progress{flex:1;height:2px;background:var(--bg4);border-radius:1px;overflow:hidden;min-width:60px}
+.refresh-fill{height:100%;background:var(--gold);border-radius:1px;transition:width linear}
+
+/* FOOTER */
+.footer{text-align:center;padding:16px 0;border-top:1px solid var(--border);margin-top:8px;font-size:9px;color:var(--text3);letter-spacing:1px}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="logo">
+      <div class="logo-mark">FM</div>
+      <div>
+        <div class="logo-text">ForexMind</div>
+        <div class="logo-sub">XAUUSD Pattern Scanner</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="live-badge"><div class="live-dot" id="live-dot"></div><span id="live-status">Offline</span></div>
+      <button class="btn btn-dark" onclick="openSettings()">⚙ Settings</button>
+      <button class="btn btn-dark" onclick="rescan()">↻ Rescan</button>
+    </div>
+  </header>
+
+  <!-- API BAR -->
+  <div class="api-bar">
+    <label>Twelve Data API Key</label>
+    <input type="password" id="api-key-input" placeholder="Paste your free API key from twelvedata.com ..."/>
+    <button class="btn btn-gold" onclick="saveKey()">▶ Connect</button>
+    <button class="btn btn-dark" onclick="runDemo()">Demo Mode</button>
+  </div>
+
+  <!-- AUTO REFRESH BAR -->
+  <div class="refresh-bar">
+    <span>Auto-refresh</span>
+    <div class="refresh-progress"><div class="refresh-fill" id="refresh-fill" style="width:0%"></div></div>
+    <span id="refresh-countdown">—</span>
+    <label style="display:flex;align-items:center;gap:4px;cursor:pointer">
+      <input type="checkbox" id="auto-refresh-toggle" onchange="toggleAutoRefresh()" style="cursor:pointer"/> Live updates
+    </label>
+    <span id="last-update" style="margin-left:auto">—</span>
+  </div>
+
+  <!-- PRICE BAR -->
+  <div class="price-bar">
+    <div>
+      <div class="price-pair">XAU / USD</div>
+      <div style="display:flex;align-items:baseline">
+        <span class="price-main" id="live-price">—</span>
+        <span class="price-change" id="price-change"></span>
+      </div>
+      <div style="font-size:9px;color:var(--text3);margin-top:4px">Gold vs US Dollar</div>
+    </div>
+    <div></div>
+    <div class="price-meta">
+      <div class="tf-group">
+        <button class="tf-btn active" onclick="switchTF('1min',this)">M1</button>
+        <button class="tf-btn" onclick="switchTF('5min',this)">M5</button>
+        <button class="tf-btn" onclick="switchTF('15min',this)">M15</button>
+      </div>
+      <div class="mode-tag demo" id="mode-tag">DEMO</div>
+      <div style="font-size:9px;color:var(--text3)" id="candle-count">0 candles</div>
+    </div>
+  </div>
+
+  <!-- METRICS -->
+  <div class="metrics-row">
+    <div class="metric"><div class="metric-label">Trend</div><div class="metric-val" id="m-trend">—</div></div>
+    <div class="metric"><div class="metric-label">RSI 14</div><div class="metric-val" id="m-rsi">—</div></div>
+    <div class="metric"><div class="metric-label">ATR 14</div><div class="metric-val gold" id="m-atr">—</div></div>
+    <div class="metric"><div class="metric-label">EMA Bias</div><div class="metric-val" id="m-ema">—</div></div>
+    <div class="metric"><div class="metric-label">MACD</div><div class="metric-val" id="m-macd">—</div></div>
+    <div class="metric"><div class="metric-label">Patterns</div><div class="metric-val gold" id="m-patterns">—</div></div>
+  </div>
+
+  <!-- CHART -->
+  <div class="chart-section">
+    <div class="chart-topbar">
+      <span class="chart-title" id="chart-title">XAUUSD — M1 — Pattern Scanner</span>
+      <div class="legend">
+        <div class="leg"><div class="leg-line" style="background:var(--gold)"></div>Price</div>
+        <div class="leg"><div class="leg-line" style="background:#378ADD"></div>EMA9</div>
+        <div class="leg"><div class="leg-line" style="background:#D4537E"></div>EMA21</div>
+        <div class="leg"><div class="leg-line" style="background:#7B5EA7;border-top:2px dashed #7B5EA7;background:none;width:14px"></div>EMA50</div>
+      </div>
+    </div>
+    <canvas id="candleCanvas" height="280" role="img" aria-label="XAUUSD candlestick chart with EMA overlays and pattern highlights"></canvas>
+    <div style="margin-top:6px;font-size:9px;color:var(--text3);text-align:right" id="crosshair-info">Hover chart for price info</div>
+  </div>
+
+  <!-- VOLUME CHART -->
+  <div class="chart-section" style="padding:10px 14px">
+    <div class="chart-topbar"><span class="chart-title">Volume</span></div>
+    <canvas id="volCanvas" height="50"></canvas>
+  </div>
+
+  <!-- PATTERN BADGES -->
+  <div style="margin-bottom:6px;font-size:8px;color:var(--text3);text-transform:uppercase;letter-spacing:2px">Detected Patterns</div>
+  <div class="patterns-row" id="pattern-badges"></div>
+
+  <!-- SR LEVELS -->
+  <div class="sr-section">
+    <div class="sr-label">Support / Resistance Levels</div>
+    <div class="sr-row" id="sr-row"></div>
+  </div>
+
+  <!-- SIGNAL CARD -->
+  <div id="signal-card" class="signal-card neutral">
+    <div class="signal-top">
+      <div>
+        <div class="pattern-name" id="sig-pattern-name">NO PATTERN</div>
+        <div class="signal-dir neutral" id="sig-dir">SCANNING...</div>
+      </div>
+      <div class="conf-wrap">
+        <div class="conf-label">CONFIDENCE</div>
+        <div class="conf-bar"><div class="conf-fill" id="conf-fill" style="width:0%"></div></div>
+        <div style="font-size:10px;color:var(--text2);margin-top:2px" id="conf-pct">—%</div>
+      </div>
+    </div>
+    <div class="sig-grid">
+      <div class="sig-item"><div class="sig-lbl">Entry Zone</div><div class="sig-val" id="sig-entry">—</div></div>
+      <div class="sig-item"><div class="sig-lbl">Stop Loss</div><div class="sig-val" id="sig-sl" style="color:var(--bear)">—</div></div>
+      <div class="sig-item"><div class="sig-lbl">Take Profit</div><div class="sig-val" id="sig-tp" style="color:var(--bull)">—</div></div>
+    </div>
+    <div class="sig-grid">
+      <div class="sig-item"><div class="sig-lbl">R:R Ratio</div><div class="sig-val gold" id="sig-rr">—</div></div>
+      <div class="sig-item"><div class="sig-lbl">Risk (pips)</div><div class="sig-val" id="sig-risk">—</div></div>
+      <div class="sig-item"><div class="sig-lbl">Reward (pips)</div><div class="sig-val" id="sig-reward">—</div></div>
+    </div>
+    <div class="sig-reason" id="sig-reason">Run a scan to detect patterns.</div>
+    <div class="btn-row">
+      <button class="btn btn-gold" onclick="runAIAnalysis()"><span class="spinner" id="spin-ai"></span>🤖 AI Deep Analysis</button>
+      <button class="btn btn-dark" onclick="rescan()">↻ Rescan</button>
+      <button class="btn btn-dark" onclick="addToLog()">+ Log Signal</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM GRID -->
+  <div class="bottom-grid">
+    <!-- AI PANEL -->
+    <div class="panel">
+      <div class="panel-title">AI Analysis</div>
+      <div class="ai-output" id="ai-output">Click "AI Deep Analysis" above to get Claude's verdict on the current setup — pattern validation, entry confirmation, risk assessment.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn btn-dark" onclick="runAIAnalysis()" style="flex:1"><span class="spinner" id="spin-ai2"></span>🤖 Analyse</button>
+        <button class="btn btn-dark" onclick="clearAI()">✕ Clear</button>
+      </div>
+    </div>
+
+    <!-- SCREENSHOT PANEL -->
+    <div class="panel">
+      <div class="panel-title">Screenshot Analysis</div>
+      <div class="upload-zone" id="upload-zone">
+        <input type="file" accept="image/*" id="img-upload" onchange="handleUpload(event)"/>
+        <div class="upload-icon">📊</div>
+        <div class="upload-label">Drop MT4/MT5 chart screenshot here<br/>or click to upload</div>
+      </div>
+      <img id="preview-img" class="preview-img" alt="Uploaded chart"/>
+      <div style="font-size:9px;color:var(--text3);margin-top:6px" id="img-status"></div>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+        <button class="btn btn-gold" id="img-analyse-btn" onclick="analyseScreenshot()" style="display:none;flex:1"><span class="spinner" id="spin-img"></span>🔍 Analyse Screenshot</button>
+        <button class="btn btn-dark" id="img-clear-btn" onclick="clearScreenshot()" style="display:none">✕</button>
+      </div>
+      <div class="ai-output" id="img-output" style="display:none;margin-top:8px"></div>
+    </div>
+  </div>
+
+  <!-- TRADE LOG -->
+  <div class="trade-log">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <div class="panel-title" style="margin:0">Signal Log</div>
+      <button class="btn btn-dark" style="font-size:9px;padding:3px 8px" onclick="clearLog()">Clear</button>
+    </div>
+    <div class="log-list" id="log-list">
+      <div class="log-empty">No signals logged yet. Run a scan and click "Log Signal".</div>
+    </div>
+  </div>
+
+  <div class="footer">FOREXMIND v1.0 — XAUUSD SCALPER — FOR EDUCATIONAL PURPOSES ONLY — NOT FINANCIAL ADVICE</div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay" id="settings-modal">
+  <div class="modal">
+    <div class="modal-title">⚙ Settings</div>
+    <div class="form-group">
+      <label class="form-label">Twelve Data API Key</label>
+      <input class="form-input" type="password" id="settings-api" placeholder="Your API key..."/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Anthropic API Key</label>
+      <input class="form-input" type="password" id="settings-anthropic" placeholder="sk-ant-..."/>
+      <div style="font-size:9px;color:var(--text3);margin-top:4px">Required for AI analysis. Get free at console.anthropic.com</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Auto-Refresh Interval</label>
+      <select class="form-select" id="settings-refresh">
+        <option value="30">30 seconds</option>
+        <option value="60" selected>1 minute</option>
+        <option value="120">2 minutes</option>
+        <option value="300">5 minutes</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Candle Count</label>
+      <select class="form-select" id="settings-candles">
+        <option value="60">60 candles</option>
+        <option value="80" selected>80 candles</option>
+        <option value="120">120 candles</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Pattern Detection Sensitivity</label>
+      <select class="form-select" id="settings-sensitivity">
+        <option value="low">Low (fewer signals, higher confidence)</option>
+        <option value="medium" selected>Medium (balanced)</option>
+        <option value="high">High (more signals, lower confidence)</option>
+      </select>
+    </div>
+    <div class="modal-btns">
+      <button class="btn btn-dark" onclick="closeSettings()">Cancel</button>
+      <button class="btn btn-gold" onclick="saveSettings()">Save Settings</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let state = {
+  apiKey: localStorage.getItem('td_api_key') || '',
+  anthropicKey: localStorage.getItem('anthropic_key') || '',
+  currentTF: '1min',
+  candles: [],
+  isLive: false,
+  isDemo: false,
+  patterns: [],
+  bestSignal: null,
+  autoRefresh: false,
+  refreshInterval: 60,
+  candleCount: 80,
+  sensitivity: 'medium',
+  tradeLog: JSON.parse(localStorage.getItem('trade_log') || '[]'),
+  autoTimer: null,
+  countdown: 0,
+  uploadedImage: null,
+};
+
+// ============================================================
+// INIT
+// ============================================================
+window.onload = () => {
+  if (state.apiKey) {
+    document.getElementById('api-key-input').value = '••••••••••••••••';
+    document.getElementById('settings-api').value = state.apiKey;
+  }
+  if (state.anthropicKey) document.getElementById('settings-anthropic').value = state.anthropicKey;
+  renderLog();
+  runDemo();
+};
+
+// ============================================================
+// API + DATA
+// ============================================================
+function saveKey() {
+  const k = document.getElementById('api-key-input').value.trim();
+  if (!k || k === '••••••••••••••••') { toast('No API key entered', 'info'); return; }
+  state.apiKey = k;
+  localStorage.setItem('td_api_key', k);
+  fetchAndDraw();
+}
+
+function runDemo() {
+  state.candles = genDemo(state.candleCount);
+  state.isDemo = true; state.isLive = false;
+  updateAll();
+}
+
+function genDemo(n=80) {
+  const d = []; let p = 3320;
+  for (let i = 0; i < n-8; i++) {
+    const o=p, m=(Math.random()-0.47)*3.5, c=+(o+m).toFixed(2);
+    const h=+(Math.max(o,c)+Math.random()*1.5).toFixed(2), l=+(Math.min(o,c)-Math.random()*1.5).toFixed(2);
+    d.push({open:o,high:h,low:l,close:c,volume:Math.floor(Math.random()*500+100)}); p=c;
+  }
+  // inject H&S at end
+  const base = d[d.length-1].close;
+  d.push({open:base,high:base+2,low:base-0.5,close:base+1.8,volume:300});
+  d.push({open:base+1.8,high:base+4.5,low:base+1.2,close:base+4,volume:600});
+  d.push({open:base+4,high:base+7,low:base+3.5,close:base+6.5,volume:800});
+  d.push({open:base+6.5,high:base+7.5,low:base+5.5,close:base+5.8,volume:700});
+  d.push({open:base+5.8,high:base+6.5,low:base+4,close:base+4.5,volume:500});
+  d.push({open:base+4.5,high:base+5,low:base+2,close:base+2.2,volume:600});
+  d.push({open:base+2.2,high:base+3,low:base+0.5,close:base+0.8,volume:400});
+  d.push({open:base+0.8,high:base+1.5,low:base-1,close:base-0.5,volume:350});
+  return d;
+}
+
+async function fetchAndDraw() {
+  if (!state.apiKey) { runDemo(); return; }
+  setLiveStatus(false, 'Fetching...');
+  try {
+    const url = `https://api.twelvedata.com/time_series?symbol=XAU/USD&interval=${state.currentTF}&outputsize=${state.candleCount}&apikey=${state.apiKey}`;
+    const r = await fetch(url);
+    const d = await r.json();
+    if (d.status === 'error' || !d.values || d.values.length === 0) {
+      toast('API: ' + (d.message || 'No data. Markets may be closed.'), 'info');
+      runDemo(); return;
+    }
+    state.candles = d.values.reverse().map(v => ({
+      open:+v.open, high:+v.high, low:+v.low, close:+v.close,
+      volume:+(v.volume||Math.floor(Math.random()*500+100))
+    }));
+    state.isLive = true; state.isDemo = false;
+    setLiveStatus(true, 'Live');
+    updateAll();
+    toast('Live data loaded ✓', 'bull');
+  } catch(e) {
+    toast('Network error — running demo', 'info');
+    runDemo();
+  }
+}
+
+function switchTF(tf, btn) {
+  state.currentTF = tf;
+  document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('chart-title').textContent = 'XAUUSD — ' + {
+    '1min':'M1','5min':'M5','15min':'M15'
+  }[tf] + ' — Pattern Scanner';
+  if (state.apiKey && !state.isDemo) fetchAndDraw();
+  else runDemo();
+}
+
+function rescan() {
+  if (state.apiKey && !state.isDemo) fetchAndDraw();
+  else { state.candles = genDemo(state.candleCount); updateAll(); }
+}
+
+// ============================================================
+// INDICATORS
+// ============================================================
+function ema(data, p) {
+  const k=2/(p+1); let a=[data[0]];
+  for (let i=1;i<data.length;i++) a.push(+(data[i]*k+a[i-1]*(1-k)).toFixed(3));
+  return a;
+}
+function rsi(closes, p) {
+  let g=0,l=0;
+  for (let i=1;i<=p;i++){const d=closes[i]-closes[i-1];d>=0?g+=d:l-=d;}
+  const ag=g/p,al=l/p; return al===0?100:+(100-100/(1+ag/al)).toFixed(1);
+}
+function atr(c, p) {
+  let s=0;
+  for (let i=c.length-p;i<c.length;i++){const x=c[i],pr=c[i-1]||x;s+=Math.max(x.high-x.low,Math.abs(x.high-pr.close),Math.abs(x.low-pr.close));}
+  return +(s/p).toFixed(2);
+}
+function macd(closes) {
+  const e12=ema(closes,12),e26=ema(closes,26);
+  const line=+(e12[e12.length-1]-e26[e26.length-1]).toFixed(2);
+  return line;
+}
+function srLevels(c) {
+  const hs=[...c].sort((a,b)=>b.high-a.high), ls=[...c].sort((a,b)=>a.low-b.low);
+  return {
+    res:[hs[0].high,hs[2].high,hs[5].high].map(v=>+v.toFixed(2)),
+    sup:[ls[0].low,ls[2].low,ls[5].low].map(v=>+v.toFixed(2))
+  };
+}
+
+// ============================================================
+// PATTERN DETECTION
+// ============================================================
+function detectPatterns(c) {
+  const patterns = [];
+  const n = c.length;
+  if (n < 10) return patterns;
+  const sens = state.sensitivity;
+  const engulfThresh = sens==='high'?0.5:sens==='medium'?0.8:1.0;
+  const hsThresh = sens==='high'?0.015:sens==='medium'?0.008:0.004;
+
+  // 1. HEAD AND SHOULDERS
+  for (let i=n-10;i<n-4;i++) {
+    if (i<3) continue;
+    const ls=c[i-2],head=c[i],rs=c[i+2];
+    if (!head||!ls||!rs) continue;
+    const isHead=head.high>ls.high*1.001&&head.high>rs.high*1.001;
+    const shouldersAligned=Math.abs(ls.high-rs.high)/head.high<hsThresh;
+    if (isHead&&shouldersAligned) {
+      const neckline=+(Math.min(ls.low,rs.low)).toFixed(2);
+      const lastClose=c[n-1].close;
+      const atrVal=atr(c,5);
+      if (lastClose<neckline*1.002) {
+        patterns.push({
+          type:'Head & Shoulders',dir:'SELL',confidence:85,idx:i,neckline,
+          reason:'H&S detected — head at '+head.high.toFixed(2)+', neckline at '+neckline+'. Price broke neckline = bearish reversal.',
+          entry:+lastClose.toFixed(2),
+          sl:+(head.high+atrVal).toFixed(2),
+          tp:+(neckline-(head.high-neckline)*0.9).toFixed(2)
+        });
+      }
+    }
+  }
+
+  // 2. INVERSE HEAD AND SHOULDERS (bullish)
+  for (let i=n-10;i<n-4;i++) {
+    if (i<3) continue;
+    const ls=c[i-2],head=c[i],rs=c[i+2];
+    if (!head||!ls||!rs) continue;
+    const isHead=head.low<ls.low*0.999&&head.low<rs.low*0.999;
+    const shouldersAligned=Math.abs(ls.low-rs.low)/Math.abs(head.low)<hsThresh;
+    if (isHead&&shouldersAligned) {
+      const neckline=+(Math.max(ls.high,rs.high)).toFixed(2);
+      const lastClose=c[n-1].close;
+      if (lastClose>neckline*0.998) {
+        patterns.push({
+          type:'Inv. H&S',dir:'BUY',confidence:83,idx:i,neckline,
+          reason:'Inverse H&S — head low at '+head.low.toFixed(2)+', neckline at '+neckline+'. Bullish reversal confirmed.',
+          entry:+lastClose.toFixed(2),
+          sl:+(head.low-atr(c,5)).toFixed(2),
+          tp:+(neckline+(neckline-head.low)*0.9).toFixed(2)
+        });
+      }
+    }
+  }
+
+  // 3. SPIKE AND RETEST
+  const last8=c.slice(n-8,n);
+  const avgBody=last8.reduce((a,x)=>a+Math.abs(x.close-x.open),0)/last8.length;
+  const spikeC=last8.find(x=>(x.high-x.low)>avgBody*3&&x.close>x.open);
+  if (spikeC) {
+    const afterIdx=last8.indexOf(spikeC)+1;
+    if (afterIdx<last8.length) {
+      const retrace=c[n-1].close<spikeC.high&&c[n-1].close>spikeC.open;
+      if (retrace) {
+        patterns.push({
+          type:'Spike Retest',dir:'BUY',confidence:76,
+          reason:'Spike candle followed by retest of spike base. Institutional buying — continuation likely.',
+          entry:+(c[n-1].close).toFixed(2),
+          sl:+(spikeC.low-0.5).toFixed(2),
+          tp:+(spikeC.high+1).toFixed(2)
+        });
+      }
+    }
+  }
+
+  // 4. BULLISH ENGULFING
+  const prev=c[n-2],curr=c[n-1];
+  if (prev&&curr) {
+    const prevBody=Math.abs(prev.close-prev.open);
+    const currBody=Math.abs(curr.close-curr.open);
+    if (prev.close<prev.open&&curr.close>curr.open&&curr.open<=prev.close&&curr.close>=prev.open&&currBody>=prevBody*engulfThresh) {
+      patterns.push({
+        type:'Bullish Engulf',dir:'BUY',confidence:70,
+        reason:'Bullish engulfing — buyers fully absorbed sellers. Short-term reversal signal.',
+        entry:+(curr.close).toFixed(2),
+        sl:+(curr.low-0.3).toFixed(2),
+        tp:+(curr.close+(curr.close-curr.low)*2).toFixed(2)
+      });
+    }
+    // BEARISH ENGULFING
+    if (prev.close>prev.open&&curr.close<curr.open&&curr.open>=prev.close&&curr.close<=prev.open&&currBody>=prevBody*engulfThresh) {
+      patterns.push({
+        type:'Bearish Engulf',dir:'SELL',confidence:70,
+        reason:'Bearish engulfing — sellers overwhelmed buyers. Downside reversal signal.',
+        entry:+(curr.close).toFixed(2),
+        sl:+(curr.high+0.3).toFixed(2),
+        tp:+(curr.close-(curr.high-curr.close)*2).toFixed(2)
+      });
+    }
+  }
+
+  // 5. DOUBLE TOP
+  const highs = c.slice(n-15,n).map((x,i)=>({v:x.high,i}));
+  const topsSorted=[...highs].sort((a,b)=>b.v-a.v);
+  if (topsSorted.length>=2) {
+    const t1=topsSorted[0],t2=topsSorted[1];
+    const similar=Math.abs(t1.v-t2.v)/t1.v<0.003;
+    const separated=Math.abs(t1.i-t2.i)>=3;
+    if (similar&&separated&&c[n-1].close<Math.min(t1.v,t2.v)*0.998) {
+      patterns.push({
+        type:'Double Top',dir:'SELL',confidence:78,
+        reason:'Double top at ~'+t1.v.toFixed(2)+'. Price failed to break resistance twice = bearish reversal.',
+        entry:+(c[n-1].close).toFixed(2),
+        sl:+(Math.max(t1.v,t2.v)+0.5).toFixed(2),
+        tp:+(c[n-1].close-(Math.max(t1.v,t2.v)-c[n-1].close)*1.2).toFixed(2)
+      });
+    }
+  }
+
+  // 6. DOUBLE BOTTOM
+  const lows = c.slice(n-15,n).map((x,i)=>({v:x.low,i}));
+  const botsSorted=[...lows].sort((a,b)=>a.v-b.v);
+  if (botsSorted.length>=2) {
+    const b1=botsSorted[0],b2=botsSorted[1];
+    const similar=Math.abs(b1.v-b2.v)/Math.abs(b1.v)<0.003;
+    const separated=Math.abs(b1.i-b2.i)>=3;
+    if (similar&&separated&&c[n-1].close>Math.max(b1.v,b2.v)*1.001) {
+      patterns.push({
+        type:'Double Bottom',dir:'BUY',confidence:78,
+        reason:'Double bottom at ~'+b1.v.toFixed(2)+'. Price bounced from support twice = bullish reversal.',
+        entry:+(c[n-1].close).toFixed(2),
+        sl:+(Math.min(b1.v,b2.v)-0.5).toFixed(2),
+        tp:+(c[n-1].close+(c[n-1].close-Math.min(b1.v,b2.v))*1.2).toFixed(2)
+      });
+    }
+  }
+
+  return patterns;
+}
+
+// ============================================================
+// UPDATE UI
+// ============================================================
+function updateAll() {
+  const c = state.candles;
+  if (!c.length) return;
+  const closes = c.map(x=>x.close);
+  const last = closes[closes.length-1], prev = closes[closes.length-2]||last;
+  const chg = +(last-prev).toFixed(2), pct = +((chg/prev)*100).toFixed(2);
+
+  document.getElementById('live-price').textContent = last.toFixed(2);
+  const ce = document.getElementById('price-change');
+  ce.textContent = (chg>=0?'+':'')+chg+' ('+pct+'%)';
+  ce.style.color = chg>=0?'var(--bull)':'var(--bear)';
+
+  const e9=ema(closes,9),e21=ema(closes,21),e50=ema(closes,50);
+  const trend = e9[e9.length-1]>e21[e21.length-1];
+  const rsiVal = rsi(closes,14);
+  const atrVal = atr(c,14);
+  const macdVal = macd(closes);
+
+  const tEl=document.getElementById('m-trend');tEl.textContent=trend?'↑ Bullish':'↓ Bearish';tEl.className='metric-val '+(trend?'bull':'bear');
+  const rEl=document.getElementById('m-rsi');rEl.textContent=rsiVal;rEl.className='metric-val '+(rsiVal>70?'bear':rsiVal<30?'bull':'');
+  document.getElementById('m-atr').textContent=atrVal;
+  const eEl=document.getElementById('m-ema');eEl.textContent=trend?'BUY bias':'SELL bias';eEl.className='metric-val '+(trend?'bull':'bear');
+  const mEl=document.getElementById('m-macd');mEl.textContent=(macdVal>=0?'+':'')+macdVal;mEl.className='metric-val '+(macdVal>=0?'bull':'bear');
+
+  const {res,sup}=srLevels(c);
+  const srDiv=document.getElementById('sr-row');srDiv.innerHTML='';
+  res.forEach(r=>{const p=document.createElement('span');p.className='sr-pill res';p.textContent='R '+r;srDiv.appendChild(p);});
+  sup.forEach(s=>{const p=document.createElement('span');p.className='sr-pill sup';p.textContent='S '+s;srDiv.appendChild(p);});
+
+  state.patterns = detectPatterns(c);
+  document.getElementById('m-patterns').textContent = state.patterns.length ? state.patterns.length+' found' : 'None';
+  document.getElementById('candle-count').textContent = c.length+' candles';
+
+  const modeEl=document.getElementById('mode-tag');
+  modeEl.textContent=state.isDemo?'DEMO':'LIVE';
+  modeEl.className='mode-tag '+(state.isDemo?'demo':'live');
+  document.getElementById('last-update').textContent='Updated: '+new Date().toLocaleTimeString();
+
+  // render pattern badges
+  const badgesDiv=document.getElementById('pattern-badges');
+  badgesDiv.innerHTML='';
+  if (!state.patterns.length) {
+    badgesDiv.innerHTML='<span class="pbadge neutral">No patterns detected — market ranging</span>';
+  }
+  state.patterns.forEach(p=>{
+    const b=document.createElement('span');
+    b.className='pbadge '+(p.type==='Head & Shoulders'||p.type==='Bearish Engulf'||p.type==='Double Top'?'bear':p.dir==='BUY'?'bull':'hs');
+    b.textContent=p.type+' '+p.dir+' ('+p.confidence+'%)';
+    badgesDiv.appendChild(b);
+  });
+
+  // best signal
+  if (state.patterns.length) {
+    const best=[...state.patterns].sort((a,b)=>b.confidence-a.confidence)[0];
+    state.bestSignal=best;
+    const card=document.getElementById('signal-card');
+    card.className='signal-card '+(best.dir==='BUY'?'buy':'sell');
+    document.getElementById('sig-pattern-name').textContent=best.type.toUpperCase();
+    const dirEl=document.getElementById('sig-dir');dirEl.textContent=best.dir;dirEl.className='signal-dir '+(best.dir==='BUY'?'buy':'sell');
+    document.getElementById('conf-fill').style.width=best.confidence+'%';
+    document.getElementById('conf-fill').style.background=best.dir==='BUY'?'var(--bull)':'var(--bear)';
+    document.getElementById('conf-pct').textContent=best.confidence+'%';
+    document.getElementById('sig-entry').textContent=best.entry;
+    document.getElementById('sig-sl').textContent=best.sl;
+    document.getElementById('sig-tp').textContent=best.tp;
+    const risk=Math.abs(best.entry-best.sl).toFixed(2);
+    const reward=Math.abs(best.tp-best.entry).toFixed(2);
+    const rr=(reward/risk).toFixed(1);
+    document.getElementById('sig-risk').textContent=risk;
+    document.getElementById('sig-reward').textContent=reward;
+    document.getElementById('sig-rr').textContent='1:'+rr;
+    document.getElementById('sig-reason').textContent=best.reason;
+    if (parseFloat(rr)>=1.5) toast(best.dir+' signal — '+best.type+' ('+best.confidence+'% conf)', best.dir==='BUY'?'bull':'bear');
+  } else {
+    state.bestSignal=null;
+    document.getElementById('signal-card').className='signal-card neutral';
+    document.getElementById('sig-pattern-name').textContent='NO PATTERN';
+    document.getElementById('sig-dir').textContent='WAIT';
+    document.getElementById('sig-dir').className='signal-dir neutral';
+    document.getElementById('conf-fill').style.width='0%';
+    document.getElementById('conf-pct').textContent='—%';
+    ['sig-entry','sig-sl','sig-tp','sig-risk','sig-reward','sig-rr'].forEach(id=>document.getElementById(id).textContent='—');
+    document.getElementById('sig-reason').textContent='No clear pattern. Wait for setup.';
+  }
+
+  drawChart(c, e9, e21, e50, state.patterns);
+  drawVolume(c);
+}
+
+// ============================================================
+// CHART DRAWING
+// ============================================================
+function drawChart(c, e9, e21, e50, patterns) {
+  const cv = document.getElementById('candleCanvas');
+  const W = cv.offsetWidth||700; cv.width=W; cv.height=280;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0,0,W,280);
+
+  const closes=c.map(x=>x.close);
+  if (!e9) e9=ema(closes,9);
+  if (!e21) e21=ema(closes,21);
+  if (!e50) e50=ema(closes,50);
+
+  const n=c.length;
+  const allVals=c.flatMap(x=>[x.high,x.low]);
+  const minV=Math.min(...allVals),maxV=Math.max(...allVals),pad=(maxV-minV)*0.12;
+  const yMin=minV-pad,yMax=maxV+pad;
+  const toY=v=>8+(1-(v-yMin)/(yMax-yMin))*264;
+  const gap=Math.floor((W-20)/n),candW=Math.max(1,gap-1);
+
+  // grid lines
+  ctx.strokeStyle='rgba(255,255,255,0.03)';ctx.lineWidth=1;
+  for (let i=0;i<5;i++){const y=8+i*264/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  // H&S highlight + neckline
+  patterns.forEach(p=>{
+    if ((p.type==='Head & Shoulders'||p.type==='Inv. H&S')&&p.idx!==undefined){
+      const x1=10+(p.idx-3)*gap,x2=10+(p.idx+4)*gap;
+      ctx.fillStyle=p.dir==='SELL'?'rgba(255,77,109,0.05)':'rgba(0,200,150,0.05)';
+      ctx.fillRect(Math.max(0,x1),0,Math.min(W,x2)-Math.max(0,x1),280);
+      const ny=toY(p.neckline);
+      ctx.strokeStyle=p.dir==='SELL'?'rgba(255,77,109,0.5)':'rgba(0,200,150,0.5)';
+      ctx.lineWidth=1;ctx.setLineDash([4,3]);
+      ctx.beginPath();ctx.moveTo(0,ny);ctx.lineTo(W,ny);ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle=p.dir==='SELL'?'#FF4D6D':'#00C896';
+      ctx.font='9px Space Mono,monospace';
+      ctx.fillText('neckline '+p.neckline.toFixed(1),4,ny-3);
+    }
+  });
+
+  // candles
+  c.forEach((cd,i)=>{
+    const x=10+i*gap+gap/2,bull=cd.close>=cd.open;
+    const isEngulf=patterns.some(p=>(p.type==='Bullish Engulf'||p.type==='Bearish Engulf')&&i>=n-2);
+    if (isEngulf){ctx.fillStyle='rgba(240,180,41,0.07)';ctx.fillRect(x-gap/2,0,gap,280);}
+    ctx.strokeStyle=bull?'#00C896':'#FF4D6D';
+    ctx.fillStyle=bull?'#00C896':'#FF4D6D';
+    ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(x,toY(cd.high));ctx.lineTo(x,toY(cd.low));ctx.stroke();
+    const bT=toY(Math.max(cd.open,cd.close)),bB=toY(Math.min(cd.open,cd.close)),bH=Math.max(1,bB-bT);
+    ctx.fillRect(x-candW/2,bT,candW,bH);
+  });
+
+  // EMA lines
+  const drawEMA=(data,color,dash=[])=>{
+    ctx.lineWidth=1.5;ctx.strokeStyle=color;ctx.setLineDash(dash);ctx.beginPath();
+    data.forEach((v,i)=>{const x=10+i*gap+gap/2;i===0?ctx.moveTo(x,toY(v)):ctx.lineTo(x,toY(v));});
+    ctx.stroke();ctx.setLineDash([]);
+  };
+  drawEMA(e9,'#378ADD',[]);
+  drawEMA(e21,'#D4537E',[4,3]);
+  drawEMA(e50,'#7B5EA7',[6,4]);
+
+  // price labels
+  ctx.fillStyle='#4A5068';ctx.font='9px Space Mono,monospace';
+  [minV+pad,(minV+maxV)/2,maxV-pad].forEach(v=>ctx.fillText(v.toFixed(1),2,toY(v)+3));
+
+  // crosshair on hover
+  cv.onmousemove=e=>{
+    const rect=cv.getBoundingClientRect();
+    const mx=e.clientX-rect.left,my=e.clientY-rect.top;
+    const ci=Math.floor((mx-10)/gap);
+    if (ci>=0&&ci<n){
+      const cd=c[ci];
+      document.getElementById('crosshair-info').textContent=
+        `O:${cd.open.toFixed(2)} H:${cd.high.toFixed(2)} L:${cd.low.toFixed(2)} C:${cd.close.toFixed(2)} | Candle ${ci+1}/${n}`;
+    }
+  };
+  cv.onmouseleave=()=>document.getElementById('crosshair-info').textContent='Hover chart for price info';
+}
+
+function drawVolume(c) {
+  const cv=document.getElementById('volCanvas');
+  const W=cv.offsetWidth||700;cv.width=W;cv.height=50;
+  const ctx=cv.getContext('2d');ctx.clearRect(0,0,W,50);
+  const n=c.length,vols=c.map(x=>x.volume||100);
+  const maxV=Math.max(...vols);
+  const gap=Math.floor((W-20)/n),bW=Math.max(1,gap-1);
+  c.forEach((cd,i)=>{
+    const x=10+i*gap+gap/2,bull=cd.close>=cd.open;
+    const h=Math.max(1,(vols[i]/maxV)*44);
+    ctx.fillStyle=bull?'rgba(0,200,150,0.4)':'rgba(255,77,109,0.4)';
+    ctx.fillRect(x-bW/2,50-h,bW,h);
+  });
+}
+
+// ============================================================
+// AI ANALYSIS
+// ============================================================
+async function runAIAnalysis() {
+  if (!state.anthropicKey) {
+    toast('Add Anthropic API key in Settings ⚙', 'info'); return;
+  }
+  const c=state.candles,closes=c.map(x=>x.close),last=closes[closes.length-1];
+  const e9=ema(closes,9),e21=ema(closes,21),trend=e9[e9.length-1]>e21[e21.length-1]?'Bullish':'Bearish';
+  const rsiVal=rsi(closes,14),atrVal=atr(c,14),macdVal=macd(closes);
+  const {res,sup}=srLevels(c);
+  const tf={'1min':'M1','5min':'M5','15min':'M15'}[state.currentTF];
+  const patternStr=state.patterns.length?state.patterns.map(p=>p.type+' ('+p.dir+', '+p.confidence+'%)').join(', '):'None';
+
+  const prompt=`You are an expert XAUUSD scalp trader. Analyse this ${tf} setup:
+
+Price: ${last.toFixed(2)} | Trend: ${trend} | RSI(14): ${rsiVal} | ATR(14): ${atrVal} | MACD: ${macdVal}
+Resistance: ${res.join(', ')} | Support: ${sup.join(', ')}
+Detected patterns: ${patternStr}
+${state.bestSignal?'Auto signal: '+state.bestSignal.dir+' Entry:'+state.bestSignal.entry+' SL:'+state.bestSignal.sl+' TP:'+state.bestSignal.tp:'No auto signal'}
+
+Give: (1) Trade verdict BUY/SELL/WAIT, (2) Exact entry zone, (3) SL and TP levels, (4) Pattern validation, (5) One key risk. Max 6 sentences. Be sharp and direct.`;
+
+  const outEl=document.getElementById('ai-output');
+  outEl.textContent='Analysing...';outEl.className='ai-output loading';
+  ['spin-ai','spin-ai2'].forEach(id=>{document.getElementById(id).style.display='block';});
+  document.querySelectorAll('.btn-gold').forEach(b=>b.disabled=true);
+
+  try {
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':state.anthropicKey,'anthropic-version':'2023-06-01'},
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:prompt}]})
+    });
+    const data=await resp.json();
+    if (data.error){outEl.textContent='API Error: '+data.error.message;outEl.className='ai-output';}
+    else{
+      const text=data.content?.filter(b=>b.type==='text').map(b=>b.text).join('')||'No response.';
+      outEl.textContent=text;outEl.className='ai-output';
+      toast('AI analysis complete ✓','info');
+    }
+  } catch(e){outEl.textContent='Network error. Check API key and connection.';outEl.className='ai-output';}
+  ['spin-ai','spin-ai2'].forEach(id=>{document.getElementById(id).style.display='none';});
+  document.querySelectorAll('.btn-gold').forEach(b=>b.disabled=false);
+}
+
+function clearAI(){document.getElementById('ai-output').textContent='Click "AI Deep Analysis" to get Claude\'s verdict.';}
+
+// ============================================================
+// SCREENSHOT ANALYSIS
+// ============================================================
+function handleUpload(e) {
+  const file=e.target.files[0];if (!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    state.uploadedImage=ev.target.result.split(',')[1];
+    const img=document.getElementById('preview-img');img.src=ev.target.result;img.style.display='block';
+    document.getElementById('img-analyse-btn').style.display='flex';
+    document.getElementById('img-clear-btn').style.display='inline-flex';
+    document.getElementById('img-status').textContent=file.name+' ready ✓';
+  };
+  reader.readAsDataURL(file);
+}
+
+async function analyseScreenshot() {
+  if (!state.uploadedImage){toast('Upload a screenshot first','info');return;}
+  if (!state.anthropicKey){toast('Add Anthropic API key in Settings ⚙','info');return;}
+
+  const c=state.candles,closes=c.map(x=>x.close),last=closes[closes.length-1];
+  const e9v=ema(closes,9),e21v=ema(closes,21),trend=e9v[e9v.length-1]>e21v[e21v.length-1]?'Bullish':'Bearish';
+  const rsiVal=rsi(closes,14),atrVal=atr(c,14);
+  const patternStr=state.patterns.length?state.patterns.map(p=>p.type+' ('+p.dir+')').join(', '):'None auto-detected';
+
+  const prompt=`Analyse this XAUUSD M1 chart screenshot like a professional scalp trader.
+
+My indicators show: Trend=${trend}, RSI=${rsiVal}, ATR=${atrVal}, Price=${last.toFixed(2)}
+Auto-detected patterns: ${patternStr}
+
+From the screenshot, identify: (1) What patterns do you see — H&S, double top/bottom, engulfing, spike/retest? (2) Key support and resistance levels visible. (3) BUY or SELL signal with entry, SL, TP. (4) Confidence level. Be direct and sharp.`;
+
+  const outEl=document.getElementById('img-output');
+  outEl.style.display='block';outEl.textContent='Reading chart...';outEl.className='ai-output loading';
+  document.getElementById('spin-img').style.display='block';
+  document.getElementById('img-analyse-btn').disabled=true;
+
+  try {
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':state.anthropicKey,'anthropic-version':'2023-06-01'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',max_tokens:1000,
+        messages:[{role:'user',content:[
+          {type:'image',source:{type:'base64',media_type:'image/jpeg',data:state.uploadedImage}},
+          {type:'text',text:prompt}
+        ]}]
+      })
+    });
+    const data=await resp.json();
+    if (data.error){outEl.textContent='Error: '+data.error.message;}
+    else{
+      const text=data.content?.filter(b=>b.type==='text').map(b=>b.text).join('')||'No response.';
+      outEl.textContent=text;outEl.className='ai-output';
+      toast('Screenshot analysed ✓','info');
+    }
+  } catch(e){outEl.textContent='Network error.';}
+  document.getElementById('spin-img').style.display='none';
+  document.getElementById('img-analyse-btn').disabled=false;
+}
+
+function clearScreenshot(){
+  state.uploadedImage=null;
+  document.getElementById('preview-img').style.display='none';
+  document.getElementById('img-analyse-btn').style.display='none';
+  document.getElementById('img-clear-btn').style.display='none';
+  document.getElementById('img-output').style.display='none';
+  document.getElementById('img-status').textContent='';
+  document.getElementById('img-upload').value='';
+}
+
+// ============================================================
+// TRADE LOG
+// ============================================================
+function addToLog() {
+  if (!state.bestSignal){toast('No signal to log','info');return;}
+  const s=state.bestSignal;
+  const entry={
+    id:Date.now(),dir:s.dir,type:s.type,entry:s.entry,sl:s.sl,tp:s.tp,
+    conf:s.confidence,tf:state.currentTF,time:new Date().toLocaleTimeString(),
+    date:new Date().toLocaleDateString()
+  };
+  state.tradeLog.unshift(entry);
+  if (state.tradeLog.length>50) state.tradeLog.pop();
+  localStorage.setItem('trade_log',JSON.stringify(state.tradeLog));
+  renderLog();
+  toast('Signal logged ✓','info');
+}
+
+function renderLog(){
+  const list=document.getElementById('log-list');
+  if (!state.tradeLog.length){list.innerHTML='<div class="log-empty">No signals logged yet.</div>';return;}
+  list.innerHTML=state.tradeLog.map(e=>`
+    <div class="log-item ${e.dir.toLowerCase()}">
+      <span class="log-dir ${e.dir.toLowerCase()}">${e.dir}</span>
+      <span class="log-info">${e.type} | E:${e.entry} SL:${e.sl} TP:${e.tp} | ${e.conf}%</span>
+      <span class="log-time">${e.time}</span>
+    </div>`).join('');
+}
+
+function clearLog(){state.tradeLog=[];localStorage.removeItem('trade_log');renderLog();}
+
+// ============================================================
+// AUTO REFRESH
+// ============================================================
+function toggleAutoRefresh(){
+  state.autoRefresh=document.getElementById('auto-refresh-toggle').checked;
+  if (state.autoRefresh) startAutoRefresh();
+  else stopAutoRefresh();
+}
+
+function startAutoRefresh(){
+  stopAutoRefresh();
+  state.countdown=state.refreshInterval;
+  updateCountdown();
+  state.autoTimer=setInterval(()=>{
+    state.countdown--;
+    updateCountdown();
+    if (state.countdown<=0){
+      state.countdown=state.refreshInterval;
+      if (state.apiKey&&!state.isDemo) fetchAndDraw();
+      else rescan();
+    }
+  },1000);
+}
+
+function stopAutoRefresh(){
+  if (state.autoTimer){clearInterval(state.autoTimer);state.autoTimer=null;}
+  document.getElementById('refresh-countdown').textContent='—';
+  document.getElementById('refresh-fill').style.width='0%';
+}
+
+function updateCountdown(){
+  const pct=(1-state.countdown/state.refreshInterval)*100;
+  document.getElementById('refresh-fill').style.width=pct+'%';
+  document.getElementById('refresh-countdown').textContent=state.countdown+'s';
+}
+
+// ============================================================
+// SETTINGS
+// ============================================================
+function openSettings(){
+  document.getElementById('settings-api').value=state.apiKey;
+  document.getElementById('settings-anthropic').value=state.anthropicKey;
+  document.getElementById('settings-modal').classList.add('open');
+}
+function closeSettings(){document.getElementById('settings-modal').classList.remove('open');}
+function saveSettings(){
+  const api=document.getElementById('settings-api').value.trim();
+  const ant=document.getElementById('settings-anthropic').value.trim();
+  if (api){state.apiKey=api;localStorage.setItem('td_api_key',api);}
+  if (ant){state.anthropicKey=ant;localStorage.setItem('anthropic_key',ant);}
+  state.refreshInterval=+document.getElementById('settings-refresh').value;
+  state.candleCount=+document.getElementById('settings-candles').value;
+  state.sensitivity=document.getElementById('settings-sensitivity').value;
+  closeSettings();
+  toast('Settings saved ✓','info');
+  rescan();
+}
+
+// ============================================================
+// HELPERS
+// ============================================================
+function setLiveStatus(live, text){
+  document.getElementById('live-dot').className='live-dot'+(live?' on':'');
+  document.getElementById('live-status').textContent=text;
+}
+
+function toast(msg, type='info'){
+  const t=document.createElement('div');
+  t.className='toast '+type;t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>t.remove(),3500);
+}
+
+// close modal on overlay click
+document.getElementById('settings-modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeSettings();});
+
+// window resize redraw
+window.addEventListener('resize',()=>{if(state.candles.length)updateAll();});
+</script>
+</body>
+</html>
